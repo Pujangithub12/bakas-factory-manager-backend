@@ -1,4 +1,4 @@
-// Where a phone was when its user did something in the app. A phone sends only its own person's readings;
+// Where a phone was when its user signed in. A phone sends only its own person's readings;
 // only the Owner reads them, on the laptop. They never go to the phones in /sync/pull.
 import { Router } from "express";
 import { z } from "zod";
@@ -33,6 +33,8 @@ locationRouter.post("/location/batch", requireAuth, async (req, res) => {
   if (!body.success) return res.status(400).json({ error: "Bad location data" });
   const now = Date.now();
   const rows = body.data.pings
+    // Only sign-ins are kept. A phone on an earlier app also sends readings taken at entries: those are dropped.
+    .filter((p) => p.action === "Sign in")
     // A reading from the future, or more than two weeks old (a phone long offline), is dropped.
     .filter((p) => { const t = Date.parse(p.at); return t <= now + 5 * 60_000 && t >= now - 14 * DAY; })
     .map((p) => {

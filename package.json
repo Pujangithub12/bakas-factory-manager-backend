@@ -13,7 +13,8 @@
     "prisma:migrate": "prisma migrate dev",
     "seed": "tsx prisma/seed.ts",
     "gen:schema": "node tools/gen-schema.js",
-    "reset-owner": "tsx scripts/reset-owner.ts"
+    "reset-owner": "tsx scripts/reset-owner.ts",
+    "set-pin": "tsx scripts/set-pin.ts"
   },
   "keywords": [],
   "author": "",
