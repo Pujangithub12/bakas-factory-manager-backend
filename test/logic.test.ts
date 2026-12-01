@@ -30,12 +30,12 @@ test("attendance: the production day runs 06:00 to 06:00 Nepal time", () => {
   assert.equal(markDay("2026-11-23"), "2026-11-23");
 });
 
-test("attendance: Supervisor 1 day back, Manager 7, Owner any, nobody the future", () => {
+test("attendance: Supervisor 1 day back, Manager 30, Owner any, nobody the future", () => {
   const now = new Date("2026-11-23T06:00:00Z");
   assert.equal(markWindowError(["Supervisor"], "2026-11-22", now), null);
   assert.match(markWindowError(["Supervisor"], "2026-11-21", now) ?? "", /today and yesterday/);
-  assert.equal(markWindowError(["Manager"], "2026-11-16", now), null);
-  assert.match(markWindowError(["Manager"], "2026-11-15", now) ?? "", /last 7 days/);
+  assert.equal(markWindowError(["Manager"], "2026-10-24", now), null);
+  assert.match(markWindowError(["Manager"], "2026-10-23", now) ?? "", /last 30 days/);
   assert.equal(markWindowError(["Owner"], "2025-01-01", now), null);
   assert.match(markWindowError(["Owner"], "2026-11-24", now) ?? "", /future/);
   assert.match(markWindowError(["Security"], "2026-11-23", now, "view") ?? "", /do not have access/);

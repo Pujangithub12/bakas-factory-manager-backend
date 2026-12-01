@@ -45,10 +45,10 @@ export function accessListError(v: unknown): string | null {
   return null;
 }
 
-/** How many days back someone who may mark can go: the Owner any day, a Manager 7, anyone else today and yesterday. */
+/** How many days back someone who may mark can go: the Owner any day, a Manager 30, anyone else today and yesterday. */
 export function markBackDays(roles: string[]) {
   if (roles.includes("Owner")) return Infinity;
-  if (roles.includes("Manager")) return 7;
+  if (roles.includes("Manager")) return 30;
   return 1;
 }
 
@@ -58,6 +58,6 @@ export function markWindowError(roles: string[], day: string, now = new Date(), 
   const back = markBackDays(roles);
   const ago = Math.round((Date.parse(productionDay(now)) - Date.parse(day)) / DAY);
   if (ago < 0) return "Attendance cannot be marked for a future day";
-  if (ago > back) return roles.includes("Manager") ? "A Manager can mark only the last 7 days. Ask the Owner" : "You can mark only today and yesterday. Ask a Manager";
+  if (ago > back) return roles.includes("Manager") ? "A Manager can mark only the last 30 days. Ask the Owner" : "You can mark only today and yesterday. Ask a Manager";
   return null;
 }
