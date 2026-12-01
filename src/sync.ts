@@ -6,6 +6,7 @@ import { requireAuth, requireRole, MANAGEMENT } from "./auth";
 import { canManage, isAdmin, roleChangeError } from "./roles";
 import { ATT_ACCESS_KEY, MARK_STATUSES, accessFrom, accessListError, dayWindow, markDay, markWindowError } from "./marks";
 import { FACTORY_KEY, factoryError } from "./locations";
+import { PEOPLE_ACCESS_KEY, PERSON_DETAILS, grantFrom, mayTouch, peopleAccessError } from "./people";
 import meta from "./meta.json";
 
 type TableMeta = { phase: number; pk: string[]; cols: Record<string, { type: string; opt: boolean; fk?: string }> };
@@ -315,6 +316,11 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
     const err = op.op === "delete" ? null : accessListError(op.data.value);
     if (err) throw new Reject(err);
   }
+  if (op.table === "setting" && op.data.key === PEOPLE_ACCESS_KEY) {
+    if (!who.roles.includes("Owner")) throw new Reject("Only the Owner decides who can edit or delete people");
+    const err = op.op === "delete" ? null : peopleAccessError(op.data.value);
+    if (err) throw new Reject(err);
+  }
   if (op.table === "setting" && op.data.key === FACTORY_KEY) {
     const err = op.op === "delete" ? null : factoryError(op.data.value);
     if (err) throw new Reject(err);
@@ -403,7 +409,20 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
         if (!ticked) throw new Reject("You are not allowed to drive this vehicle. Ask the supervisor to tick it for you.");
       }
     }
-    if (!isMgmt && old && (op.table === "person" || op.table === "person_role")) {
+    // Access the Owner gave on the Security page: correcting a person's details, or deleting them (marking them inactive).
+    let granted = false;
+    if (op.table === "person" && old) {
+      const changed = Object.keys(op.data).filter((k) => k !== "id");
+      const need = changed.length === 1 && changed[0] === "active" ? "delete" : changed.every((k) => PERSON_DETAILS.includes(k)) ? "edit" : null;
+      if (need) {
+        const list = await tx.setting.findUnique({ where: { key: PEOPLE_ACCESS_KEY }, select: { value: true } });
+        if (grantFrom(list?.value, who.id, who.roles)[need]) {
+          const roles = (await tx.person_role.findMany({ where: { person_id: String(op.data.id) }, select: { role: true } })).map((r) => r.role);
+          granted = mayTouch(who.id, who.roles, String(op.data.id), roles);
+        }
+      }
+    }
+    if (!isMgmt && !granted && old && (op.table === "person" || op.table === "person_role")) {
       throw new Reject("Only the supervisor can change registered details");
     }
     // On duty is marked by the supervisor, not at the gate. (A guard's own gate entries leave it unchanged.)
@@ -506,12 +525,12 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
 
     // Adding and removing users: Owner and admins only. "Removing" marks the person inactive.
     if (op.table === "person" && old && "active" in op.data && op.data.active !== old.active) {
-      if (!isAdmin(who.roles)) throw new Reject("Only the Owner or an admin can add or remove users");
+      if (!isAdmin(who.roles) && !granted) throw new Reject("Only the Owner or an admin can add or remove users");
       const targetRoles = (await tx.person_role.findMany({ where: { person_id: String(op.data.id) }, select: { role: true } })).map((r) => r.role);
       if (op.data.active === false) {
         if (targetRoles.includes("Owner")) throw new Reject("The Owner cannot be removed");
         if (op.data.id === who.id) throw new Reject("You cannot remove yourself");
-        if (!canManage(who.id, who.roles, String(op.data.id), targetRoles)) throw new Reject("Only the Owner can remove an admin");
+        if (!granted && !canManage(who.id, who.roles, String(op.data.id), targetRoles)) throw new Reject("Only the Owner can remove an admin");
       }
     }
 
