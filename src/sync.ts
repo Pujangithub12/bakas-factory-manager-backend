@@ -4,7 +4,7 @@ import { Prisma } from "./generated/prisma/client";
 import { prisma } from "./prisma";
 import { requireAuth, requireRole, MANAGEMENT } from "./auth";
 import { canManage, isAdmin, roleChangeError } from "./roles";
-import { ATT_ACCESS_KEY, MARK_STATUSES, accessFrom, accessListError, dayWindow, markDay, markWindowError } from "./marks";
+import { ATT_ACCESS_KEY, MARK_STATUSES, accessFrom, accessListError, markDay, markWindowError } from "./marks";
 import { FACTORY_KEY, factoryError } from "./locations";
 import { PEOPLE_ACCESS_KEY, PERSON_DETAILS, grantFrom, mayTouch, peopleAccessError } from "./people";
 import meta from "./meta.json";
@@ -377,12 +377,6 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
       return;
     }
 
-    // Changing what the gate recorded needs a reason.
-    if (op.table === "attendance_mark" && op.data.status !== "Present" && !op.data.note) {
-      const { from, to } = dayWindow(String(op.data.day));
-      const came = await tx.attendance.findFirst({ where: { person_id: String(op.data.person_id), gate_in: { not: null }, shift_start: { gte: from, lt: to } }, select: { id: true } });
-      if (came) throw new Reject("The gate shows this person came in. Give a reason for changing it");
-    }
     if (op.table === "log_reading" && old && !isMgmt && old.by !== who.id) throw new Reject("You can change only your own reading");
     // A guard registers a new worker with a role. Giving a role to someone already confirmed (or to the guard themselves) is for the supervisor.
     if (op.table === "person_role" && !old && !isMgmt) {
