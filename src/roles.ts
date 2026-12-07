@@ -2,13 +2,15 @@
 //
 //   Owner       super admin. There is one; the role cannot be given or taken away from the app.
 //   Manager     admin. Only the Owner can make someone a Manager.
+//   Accountant  finance: sees rupees like the Owner, enters and corrects bills and payments, orders with amounts.
+//               Only the Owner gives the role, and only the Owner manages an accountant's PIN.
 //   Supervisor  runs the shift. Made by the Owner or a Manager.
 //   Operator, Driver, Security, Fitter, Store, Weighbridge  work roles; the Owner, a Manager or a Supervisor can give them.
 //   Helper      a labourer registered at the gate. Has no screens and no sign-in; can crew a machine.
 //
 // A person can hold several roles. Nobody is deleted: "removing" a user marks them inactive.
 
-export const ROLES = ["Owner", "Manager", "Supervisor", "Operator", "Driver", "Security", "Fitter", "Store", "Weighbridge", "Helper"] as const;
+export const ROLES = ["Owner", "Manager", "Accountant", "Supervisor", "Operator", "Driver", "Security", "Fitter", "Store", "Weighbridge", "Helper"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const isRole = (r: unknown): r is Role => typeof r === "string" && (ROLES as readonly string[]).includes(r);
@@ -23,6 +25,7 @@ export function roleChangeError(actorRoles: string[], role: string): string | nu
   if (!isRole(role)) return `Unknown role "${role}"`;
   if (role === "Owner") return "The Owner role cannot be given or taken away";
   if (role === "Manager" && rank(actorRoles) < 3) return "Only the Owner can give or remove admin access";
+  if (role === "Accountant" && rank(actorRoles) < 3) return "Only the Owner can give or remove the accountant role";
   if (role === "Supervisor" && rank(actorRoles) < 2) return "Only the Owner or an admin can make someone a supervisor";
   return null;
 }
@@ -31,5 +34,7 @@ export function roleChangeError(actorRoles: string[], role: string): string | nu
 export function canManage(actorId: string, actorRoles: string[], targetId: string, targetRoles: string[]): boolean {
   if (actorId === targetId) return true;
   const a = rank(actorRoles);
+  // An accountant sees the money, so only the Owner may reset their PIN or remove them.
+  if (targetRoles.includes("Accountant") && a < 3) return false;
   return a === 3 || a > rank(targetRoles);
 }

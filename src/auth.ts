@@ -143,7 +143,7 @@ authRouter.post("/auth/setup", async (req, res) => {
 });
 
 /** The roles shown on the sign-in page, in order. Helper is a worker role with no sign-in. */
-export const SIGN_IN_ROLES = ["Owner", "Manager", "Operator", "Driver", "Security", "Supervisor", "Fitter", "Store", "Weighbridge"] as const;
+export const SIGN_IN_ROLES = ["Owner", "Manager", "Accountant", "Operator", "Driver", "Security", "Supervisor", "Fitter", "Store", "Weighbridge"] as const;
 
 /** The sign-in page: each role, and how many active people can sign in as it. */
 authRouter.get("/auth/roles", async (_req, res) => {

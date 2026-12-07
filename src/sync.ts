@@ -67,8 +67,8 @@ syncRouter.get("/sync/pull", async (req, res) => {
     purchase_request: { OR: [{ requested_at: { gte: since } }, { status: { in: PR_OPEN } }] },
     purchase_request_line: { pr_id_rel: { OR: [{ requested_at: { gte: since } }, { status: { in: PR_OPEN } }] } },
   };
-  // Rupee columns are for the Owner only. A Manager enters bills and payments, so sees his own of the last 7 days.
-  const owner = req.auth!.roles.includes("Owner");
+  // Rupee columns are for the Owner and the accountant. A Manager enters bills and payments, so sees his own of the last 7 days.
+  const owner = req.auth!.roles.includes("Owner") || req.auth!.roles.includes("Accountant");
   const manager = req.auth!.roles.includes("Manager");
   const me = req.auth!.id;
   const week = new Date(Date.now() - 7 * 86_400_000);
@@ -203,13 +203,13 @@ const WRITE: Record<string, Rule> = {
   visitor: { roles: [...GATE] },
   store_item: { roles: [...STORE, "Fitter"] },
   store_movement: { roles: [...STORE, "Fitter"] },
-  purchase_request: { roles: [...FIELD_STAFF, ...GATE, ...WEIGH, ...STORE, "Driver"] },
-  purchase_request_line: { roles: [...FIELD_STAFF, ...GATE, ...WEIGH, ...STORE, "Driver"] },
+  purchase_request: { roles: [...FIELD_STAFF, ...GATE, ...WEIGH, ...STORE, "Driver", "Accountant"] },
+  purchase_request_line: { roles: [...FIELD_STAFF, ...GATE, ...WEIGH, ...STORE, "Driver", "Accountant"] },
   // Phase 3. Money tables are limited to the Owner and a Manager in applyOp.
   power_reading: { roles: [...FIELD_STAFF] },
   lab_test: { roles: [...WEIGH] },
-  sales_bill: { roles: [] },
-  payment: { roles: [] },
+  sales_bill: { roles: ["Accountant"] },
+  payment: { roles: ["Accountant"] },
 };
 /** Bills and payments: the Owner changes any; a Manager enters them and changes his own for 7 days. */
 const MONEY_ENTRY = new Set(["sales_bill", "payment"]);
@@ -325,7 +325,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
     const err = op.op === "delete" ? null : factoryError(op.data.value);
     if (err) throw new Reject(err);
   }
-  if (MONEY_ENTRY.has(op.table) && !isAdmin(who.roles)) throw new Reject("Only the Owner or a Manager enters bills and payments");
+  if (MONEY_ENTRY.has(op.table) && !isAdmin(who.roles) && !who.roles.includes("Accountant")) throw new Reject("Only the Owner, the accountant or a Manager enters bills and payments");
   // Giving or taking away a role: who may do it depends on the role (see roles.ts).
   if (op.table === "person_role") {
     const err = roleChangeError(who.roles, String(op.data.role));
@@ -530,9 +530,9 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
 
     // Bills and payments: a Manager changes only his own entry, within 7 days. Who changed it, and when, is kept.
     if (MONEY_ENTRY.has(op.table)) {
-      const owner = who.roles.includes("Owner");
+      const owner = who.roles.includes("Owner") || who.roles.includes("Accountant");
       if (old && !owner && (old.entered_by !== who.id || Date.now() - new Date(String(old.entered_at)).getTime() > 7 * 86_400_000)) {
-        throw new Reject("This entry is locked. Ask the Owner to change it");
+        throw new Reject("This entry is locked. Ask the Owner or the accountant to change it");
       }
       if (old) { op.data.changed_by = who.id; op.data.changed_at = new Date().toISOString(); }
       if (op.table === "sales_bill") {
@@ -548,12 +548,13 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
       const s = String(op.data.status);
       if (!old && s !== "Requested") throw new Reject("A request starts as Requested");
       if ((s === "Approved" || s === "Rejected") && !isAdmin(who.roles)) throw new Reject("Only the Owner or a Manager approves a request");
-      if ((s === "Ordered" || s === "Received") && !isMgmt && !who.roles.includes("Store")) throw new Reject("Only the store orders and receives");
+      if (s === "Ordered" && !isMgmt && !who.roles.includes("Store") && !who.roles.includes("Accountant")) throw new Reject("Only the store or the accountant orders");
+      if (s === "Received" && !isMgmt && !who.roles.includes("Store")) throw new Reject("Only the store receives");
     }
     // Rupee columns: the Owner only.
     if (!who.roles.includes("Owner")) {
       if (op.table === "store_item" && "rate" in op.data && op.data.rate != null && Number(op.data.rate) !== Number(old?.rate ?? NaN)) throw new Reject("Only the Owner sets rates");
-      if (op.table === "purchase_request" && "amount" in op.data && op.data.amount != null) throw new Reject("Only the Owner enters amounts");
+      if (op.table === "purchase_request" && "amount" in op.data && op.data.amount != null && !who.roles.includes("Accountant")) throw new Reject("Only the Owner or the accountant enters amounts");
     }
 
     for (const [k, v] of Object.entries(op.data)) {

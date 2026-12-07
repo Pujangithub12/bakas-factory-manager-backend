@@ -1408,6 +1408,10 @@
     "type": "text",
     "opt": true
    },
+   "collected_area": {
+    "type": "text",
+    "opt": true
+   },
    "remarks": {
     "type": "text",
     "opt": true
@@ -2104,6 +2108,14 @@
    },
    "ash_pct": {
     "type": "num4.1",
+    "opt": true
+   },
+   "bulk_density": {
+    "type": "num6.1",
+    "opt": true
+   },
+   "calorific_kcal": {
+    "type": "int",
     "opt": true
    }
   }

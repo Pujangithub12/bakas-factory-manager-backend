@@ -630,6 +630,7 @@ model weigh_ticket {
   challan_no String? /// Sales: from the challan book, BREL/032; restarts each fiscal year
   po_no String? /// Buyer's P.O.
   vcts_no String?
+  collected_area String? /// Trucks in: where the raw material was collected from
   remarks String?
   entered_by String @db.Uuid
   out_by String? @db.Uuid
@@ -892,6 +893,8 @@ model lab_test {
   ash_sample_g Decimal? @db.Decimal(8, 3) /// Muffle furnace
   ash_left_g Decimal? @db.Decimal(8, 3)
   ash_pct Decimal? @db.Decimal(4, 1)
+  bulk_density Decimal? @db.Decimal(6, 1) /// kg per cubic metre
+  calorific_kcal Int? /// Gross calorific value, kcal per kg (bomb calorimeter)
   ticket_id_rel weigh_ticket @relation("lab_test_ticket_id", fields: [ticket_id], references: [id], onDelete: Restrict)
 
   @@index([ticket_id])

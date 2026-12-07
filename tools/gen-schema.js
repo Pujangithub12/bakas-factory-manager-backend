@@ -303,6 +303,7 @@ batch_id uuid opt fk:yard_batch | Yard it unloads at
 challan_no text opt | Sales: from the challan book, BREL/032; restarts each fiscal year
 po_no text opt | Buyer's P.O.
 vcts_no text opt
+collected_area text opt | Trucks in: where the raw material was collected from
 remarks text opt
 entered_by uuid fk:person
 out_by uuid opt fk:person
@@ -452,6 +453,8 @@ moisture_pct num4.1 opt | Result
 ash_sample_g num8.3 opt | Muffle furnace
 ash_left_g num8.3 opt
 ash_pct num4.1 opt
+bulk_density num6.1 opt | kg per cubic metre
+calorific_kcal int opt | Gross calorific value, kcal per kg (bomb calorimeter)
 `;
 
 // ---- parse ----
