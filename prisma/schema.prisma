@@ -80,6 +80,7 @@ model person {
   sales_bill_changed_by_back sales_bill[] @relation("sales_bill_changed_by")
   payment_entered_by_back payment[] @relation("payment_entered_by")
   payment_changed_by_back payment[] @relation("payment_changed_by")
+  dispatch_entry_entered_by_back dispatch_entry[] @relation("dispatch_entry_entered_by")
 }
 
 /// Phase 1. A PIN reset link sent by email. Only a hash of the token is kept; it works once, for 20 minutes.
@@ -641,6 +642,7 @@ model weigh_ticket {
   entered_by_rel person @relation("weigh_ticket_entered_by", fields: [entered_by], references: [id], onDelete: Restrict)
   out_by_rel person? @relation("weigh_ticket_out_by", fields: [out_by], references: [id], onDelete: Restrict)
   sales_bill_ticket_id_back sales_bill? @relation("sales_bill_ticket_id")
+  dispatch_entry_ticket_id_back dispatch_entry? @relation("dispatch_entry_ticket_id")
   lab_test_ticket_id_back lab_test[] @relation("lab_test_ticket_id")
 
   @@index([first_at])
@@ -876,6 +878,25 @@ model nea_tariff {
   offpeak_rate Decimal @db.Decimal(6, 2) /// Rs (owner and finance only). 23:00-05:00
   normal_rate Decimal @db.Decimal(6, 2) /// Rs (owner and finance only). 05:00-17:00
   valid_from DateTime @db.Date
+}
+
+/// Phase 3. The store's pellet and briquette dispatch sheet. A row with a ticket corrects that weighbridge truck on the sheet only; a row without one was added by hand.
+model dispatch_entry {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  product String /// pellet or briquette
+  ticket_id String? @unique @db.Uuid /// Empty for a row added by hand
+  wbsn String? /// Empty on a weighbridge row: the ticket's own
+  vehicle_no String?
+  party String? /// Party ref. (customer)
+  checked_name String? /// Who checked it, as typed on the sheet
+  day DateTime? @db.Date
+  entered_by String @db.Uuid
+  entered_at DateTime @db.Timestamptz(6) /// Last change
+  ticket_id_rel weigh_ticket? @relation("dispatch_entry_ticket_id", fields: [ticket_id], references: [id], onDelete: Restrict)
+  entered_by_rel person @relation("dispatch_entry_entered_by", fields: [entered_by], references: [id], onDelete: Restrict)
+
+  @@index([entered_at])
+  @@index([day])
 }
 
 /// Phase 3. A test on a truck. Sales trucks get a printed lab report. On raw material, a lab result replaces the pin readings.

@@ -40,7 +40,10 @@ syncRouter.get("/sync/pull", async (req, res) => {
   // Management reads the whole year on the dashboards. Everyone else's screens need a few days, so a phone cannot ask for more.
   const mgmt = req.auth!.roles.some((r) => MANAGEMENT.includes(r));
   const days = Math.min(Math.max(Number(req.query.days) || 3, 1), mgmt ? 400 : 31);
-  const since = new Date(Date.now() - days * 86_400_000);
+  // `from` (the laptop): a fixed start instead of "now minus days", so the window does not move between two loads and an
+  // unchanged answer can be recognised. Never further back than `days` allows.
+  const fromAsked = typeof req.query.from === "string" ? Date.parse(req.query.from) : NaN;
+  const since = new Date(Math.max(Date.now() - days * 86_400_000, Number.isFinite(fromAsked) ? fromAsked : -Infinity));
   const open = (col: string) => ({ [col]: null });
 
   const windowed: Record<string, object> = {
@@ -57,6 +60,7 @@ syncRouter.get("/sync/pull", async (req, res) => {
     yard_batch: { OR: [{ opened_at: { gte: since } }, open("finished_at")] },
     maintenance_job: { OR: [{ reported_at: { gte: since } }, open("fixed_at")] },
     weigh_ticket: { OR: [{ first_at: { gte: since } }, open("second_at")] },
+    dispatch_entry: { OR: [{ entered_at: { gte: since } }, { day: { gte: since } }] },
     vehicle_session: { OR: [{ started_at: { gte: since } }, open("stopped_at")] },
     diesel_fill: { at: { gte: since } },
     hour_meter_reading: { at: { gte: since } },
@@ -162,7 +166,9 @@ syncRouter.get("/sync/pull", async (req, res) => {
   }
 
   const { tv: _tv, ...caller } = req.auth!;
-  res.json({ server_time: now.toISOString(), me: caller, challan: { last, prefix, fy_start: fyStart.toISOString() }, tables: data });
+  // Tables in a fixed order (the reads above finish in any order), so two loads with nothing new in between are the same text.
+  const tables = Object.fromEntries(Object.keys(data).sort().map((k) => [k, data[k]]));
+  res.json({ server_time: now.toISOString(), me: caller, challan: { last, prefix, fy_start: fyStart.toISOString() }, tables });
 });
 
 // ---------------------------------------------------------------- push ----
@@ -175,6 +181,7 @@ const STORE = ["Store"];
 type Rule = { roles: string[]; del?: boolean };
 /** Who may write each Phase 1 table from a phone. Owner/Manager/Supervisor can write all of them. */
 const WRITE: Record<string, Rule> = {
+  dispatch_entry: { roles: [...STORE], del: true }, // the store's dispatch sheet; management may too
   person: { roles: [...GATE] },
   person_role: { roles: [...GATE], del: true }, // a supervisor can correct a worker's role (see the delete check below)
   operator_machine: { roles: [], del: true },

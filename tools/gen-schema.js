@@ -439,6 +439,17 @@ peak_rate num6.2 rs | 17:00-23:00
 offpeak_rate num6.2 rs | 23:00-05:00
 normal_rate num6.2 rs | 05:00-17:00
 valid_from date
+## 3 dispatch_entry | The store's pellet and briquette dispatch sheet. A row with a ticket corrects that weighbridge truck on the sheet only; a row without one was added by hand.
+id uuid pk
+product text | pellet or briquette
+ticket_id uuid opt uq fk:weigh_ticket | Empty for a row added by hand
+wbsn text opt | Empty on a weighbridge row: the ticket's own
+vehicle_no text opt
+party text opt | Party ref. (customer)
+checked_name text opt | Who checked it, as typed on the sheet
+day date opt
+entered_by uuid fk:person
+entered_at ts | Last change
 ## 3 lab_test | A test on a truck. Sales trucks get a printed lab report. On raw material, a lab result replaces the pin readings.
 id uuid pk
 report_no text uq | LR-0501
@@ -503,6 +514,7 @@ const INDEXES = {
   maintenance_job: [["reported_at"], ["machine_id"]],
   weigh_ticket: [["first_at"], ["direction", "first_at"]],
   lab_test: [["ticket_id"]],
+  dispatch_entry: [["entered_at"], ["day"]],
   sales_bill: [["ticket_id"], ["bill_date"]],
   vehicle_session: [["started_at"], ["driver_id", "started_at"]],
   diesel_fill: [["at"], ["vehicle_id", "at"]],

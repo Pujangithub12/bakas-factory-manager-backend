@@ -2051,6 +2051,56 @@
    }
   }
  },
+ "dispatch_entry": {
+  "phase": 3,
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": {
+    "type": "uuid",
+    "opt": false
+   },
+   "product": {
+    "type": "text",
+    "opt": false
+   },
+   "ticket_id": {
+    "type": "uuid",
+    "opt": true,
+    "fk": "weigh_ticket"
+   },
+   "wbsn": {
+    "type": "text",
+    "opt": true
+   },
+   "vehicle_no": {
+    "type": "text",
+    "opt": true
+   },
+   "party": {
+    "type": "text",
+    "opt": true
+   },
+   "checked_name": {
+    "type": "text",
+    "opt": true
+   },
+   "day": {
+    "type": "date",
+    "opt": true
+   },
+   "entered_by": {
+    "type": "uuid",
+    "opt": false,
+    "fk": "person"
+   },
+   "entered_at": {
+    "type": "ts",
+    "opt": false
+   }
+  }
+ },
  "lab_test": {
   "phase": 3,
   "pk": [
