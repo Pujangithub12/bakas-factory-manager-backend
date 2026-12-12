@@ -61,6 +61,7 @@ syncRouter.get("/sync/pull", async (req, res) => {
     maintenance_job: { OR: [{ reported_at: { gte: since } }, open("fixed_at")] },
     weigh_ticket: { OR: [{ first_at: { gte: since } }, open("second_at")] },
     dispatch_entry: { OR: [{ entered_at: { gte: since } }, { day: { gte: since } }] },
+    receipt_entry: { OR: [{ entered_at: { gte: since } }, { day: { gte: since } }] },
     vehicle_session: { OR: [{ started_at: { gte: since } }, open("stopped_at")] },
     diesel_fill: { at: { gte: since } },
     hour_meter_reading: { at: { gte: since } },
@@ -182,6 +183,7 @@ type Rule = { roles: string[]; del?: boolean };
 /** Who may write each Phase 1 table from a phone. Owner/Manager/Supervisor can write all of them. */
 const WRITE: Record<string, Rule> = {
   dispatch_entry: { roles: [...STORE], del: true }, // the store's dispatch sheet; management may too
+  receipt_entry: { roles: [...STORE, "Weighbridge"], del: true }, // rows imported into the Received tab; management may too
   person: { roles: [...GATE] },
   person_role: { roles: [...GATE], del: true }, // a supervisor can correct a worker's role (see the delete check below)
   operator_machine: { roles: [], del: true },

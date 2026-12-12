@@ -2109,6 +2109,63 @@
    }
   }
  },
+ "receipt_entry": {
+  "phase": 3,
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": {
+    "type": "uuid",
+    "opt": false
+   },
+   "wbsn": {
+    "type": "text",
+    "opt": true
+   },
+   "vehicle_no": {
+    "type": "text",
+    "opt": true
+   },
+   "material": {
+    "type": "text",
+    "opt": true
+   },
+   "net_kg": {
+    "type": "int",
+    "opt": true
+   },
+   "collected_area": {
+    "type": "text",
+    "opt": true
+   },
+   "party": {
+    "type": "text",
+    "opt": true
+   },
+   "checked_name": {
+    "type": "text",
+    "opt": true
+   },
+   "day": {
+    "type": "date",
+    "opt": true
+   },
+   "entered_by": {
+    "type": "uuid",
+    "opt": false,
+    "fk": "person"
+   },
+   "entered_at": {
+    "type": "ts",
+    "opt": false
+   },
+   "added_at": {
+    "type": "ts",
+    "opt": true
+   }
+  }
+ },
  "lab_test": {
   "phase": 3,
   "pk": [

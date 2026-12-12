@@ -452,6 +452,19 @@ day date opt
 entered_by uuid fk:person
 entered_at ts | Last change
 added_at ts opt | When the row was put on the sheet, so it keeps its place when edited
+## 3 receipt_entry | Raw material trucks received before the weighbridge was in use, imported from Excel into the Store's Received tab. A record only: it does not touch supplier payments or stock.
+id uuid pk
+wbsn text opt | Slip number as written on the sheet
+vehicle_no text opt
+material text opt | Saw dust, wood logs, banmara... as written on the sheet
+net_kg int opt
+collected_area text opt
+party text opt | Supplier, as written on the sheet
+checked_name text opt | Who checked it, as written on the sheet
+day date opt
+entered_by uuid fk:person
+entered_at ts | Last change
+added_at ts opt | When it was imported, so rows keep their order
 ## 3 lab_test | A test on a truck. Sales trucks get a printed lab report. On raw material, a lab result replaces the pin readings.
 id uuid pk
 report_no text uq | LR-0501
@@ -517,6 +530,7 @@ const INDEXES = {
   weigh_ticket: [["first_at"], ["direction", "first_at"]],
   lab_test: [["ticket_id"]],
   dispatch_entry: [["entered_at"], ["day"]],
+  receipt_entry: [["entered_at"], ["day"]],
   sales_bill: [["ticket_id"], ["bill_date"]],
   vehicle_session: [["started_at"], ["driver_id", "started_at"]],
   diesel_fill: [["at"], ["vehicle_id", "at"]],

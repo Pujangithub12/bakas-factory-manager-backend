@@ -81,6 +81,7 @@ model person {
   payment_entered_by_back payment[] @relation("payment_entered_by")
   payment_changed_by_back payment[] @relation("payment_changed_by")
   dispatch_entry_entered_by_back dispatch_entry[] @relation("dispatch_entry_entered_by")
+  receipt_entry_entered_by_back receipt_entry[] @relation("receipt_entry_entered_by")
 }
 
 /// Phase 1. A PIN reset link sent by email. Only a hash of the token is kept; it works once, for 20 minutes.
@@ -896,6 +897,26 @@ model dispatch_entry {
   added_at DateTime? @db.Timestamptz(6) /// When the row was put on the sheet, so it keeps its place when edited
   ticket_id_rel weigh_ticket? @relation("dispatch_entry_ticket_id", fields: [ticket_id], references: [id], onDelete: Restrict)
   entered_by_rel person @relation("dispatch_entry_entered_by", fields: [entered_by], references: [id], onDelete: Restrict)
+
+  @@index([entered_at])
+  @@index([day])
+}
+
+/// Phase 3. Raw material trucks received before the weighbridge was in use, imported from Excel into the Store's Received tab. A record only: it does not touch supplier payments or stock.
+model receipt_entry {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  wbsn String? /// Slip number as written on the sheet
+  vehicle_no String?
+  material String? /// Saw dust, wood logs, banmara... as written on the sheet
+  net_kg Int?
+  collected_area String?
+  party String? /// Supplier, as written on the sheet
+  checked_name String? /// Who checked it, as written on the sheet
+  day DateTime? @db.Date
+  entered_by String @db.Uuid
+  entered_at DateTime @db.Timestamptz(6) /// Last change
+  added_at DateTime? @db.Timestamptz(6) /// When it was imported, so rows keep their order
+  entered_by_rel person @relation("receipt_entry_entered_by", fields: [entered_by], references: [id], onDelete: Restrict)
 
   @@index([entered_at])
   @@index([day])
