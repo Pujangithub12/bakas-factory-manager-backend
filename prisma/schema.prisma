@@ -887,11 +887,13 @@ model dispatch_entry {
   ticket_id String? @unique @db.Uuid /// Empty for a row added by hand
   wbsn String? /// Empty on a weighbridge row: the ticket's own
   vehicle_no String?
+  net_kg Int? /// Net weight typed on a row added by hand; a weighbridge row uses its ticket's
   party String? /// Party ref. (customer)
   checked_name String? /// Who checked it, as typed on the sheet
   day DateTime? @db.Date
   entered_by String @db.Uuid
   entered_at DateTime @db.Timestamptz(6) /// Last change
+  added_at DateTime? @db.Timestamptz(6) /// When the row was put on the sheet, so it keeps its place when edited
   ticket_id_rel weigh_ticket? @relation("dispatch_entry_ticket_id", fields: [ticket_id], references: [id], onDelete: Restrict)
   entered_by_rel person @relation("dispatch_entry_entered_by", fields: [entered_by], references: [id], onDelete: Restrict)
 

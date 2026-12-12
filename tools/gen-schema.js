@@ -445,11 +445,13 @@ product text | pellet or briquette
 ticket_id uuid opt uq fk:weigh_ticket | Empty for a row added by hand
 wbsn text opt | Empty on a weighbridge row: the ticket's own
 vehicle_no text opt
+net_kg int opt | Net weight typed on a row added by hand; a weighbridge row uses its ticket's
 party text opt | Party ref. (customer)
 checked_name text opt | Who checked it, as typed on the sheet
 day date opt
 entered_by uuid fk:person
 entered_at ts | Last change
+added_at ts opt | When the row was put on the sheet, so it keeps its place when edited
 ## 3 lab_test | A test on a truck. Sales trucks get a printed lab report. On raw material, a lab result replaces the pin readings.
 id uuid pk
 report_no text uq | LR-0501

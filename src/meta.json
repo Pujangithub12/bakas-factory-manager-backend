@@ -2078,6 +2078,10 @@
     "type": "text",
     "opt": true
    },
+   "net_kg": {
+    "type": "int",
+    "opt": true
+   },
    "party": {
     "type": "text",
     "opt": true
@@ -2098,6 +2102,10 @@
    "entered_at": {
     "type": "ts",
     "opt": false
+   },
+   "added_at": {
+    "type": "ts",
+    "opt": true
    }
   }
  },
