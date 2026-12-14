@@ -7,6 +7,7 @@ import { canManage, isAdmin, roleChangeError } from "./roles";
 import { ATT_ACCESS_KEY, MARK_STATUSES, accessFrom, accessListError, markDay, markWindowError } from "./marks";
 import { FACTORY_KEY, factoryError } from "./locations";
 import { PEOPLE_ACCESS_KEY, PERSON_DETAILS, grantFrom, mayTouch, peopleAccessError } from "./people";
+import { PR_APPROVERS_KEY, approversError, mayApprove } from "./approvers";
 import meta from "./meta.json";
 
 type TableMeta = { phase: number; pk: string[]; cols: Record<string, { type: string; opt: boolean; fk?: string }> };
@@ -330,6 +331,11 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
     const err = op.op === "delete" ? null : peopleAccessError(op.data.value);
     if (err) throw new Reject(err);
   }
+  if (op.table === "setting" && op.data.key === PR_APPROVERS_KEY) {
+    if (!who.roles.includes("Owner")) throw new Reject("Only the Owner decides who approves purchase requests");
+    const err = op.op === "delete" ? null : approversError(op.data.value);
+    if (err) throw new Reject(err);
+  }
   if (op.table === "setting" && op.data.key === FACTORY_KEY) {
     const err = op.op === "delete" ? null : factoryError(op.data.value);
     if (err) throw new Reject(err);
@@ -556,7 +562,10 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
     if (op.table === "purchase_request" && "status" in op.data && op.data.status !== old?.status) {
       const s = String(op.data.status);
       if (!old && s !== "Requested") throw new Reject("A request starts as Requested");
-      if ((s === "Approved" || s === "Rejected") && !isAdmin(who.roles)) throw new Reject("Only the Owner or a Manager approves a request");
+      if (s === "Approved" || s === "Rejected") {
+        const list = await tx.setting.findUnique({ where: { key: PR_APPROVERS_KEY }, select: { value: true } });
+        if (!mayApprove(list?.value, who.id, who.roles)) throw new Reject("You are not allowed to approve or reject requests");
+      }
       if (s === "Ordered" && !isMgmt && !who.roles.includes("Store") && !who.roles.includes("Accountant")) throw new Reject("Only the store or the accountant orders");
       if (s === "Received" && !isMgmt && !who.roles.includes("Store")) throw new Reject("Only the store receives");
     }
