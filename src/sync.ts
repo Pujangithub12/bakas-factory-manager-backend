@@ -181,16 +181,16 @@ const WEIGH = ["Weighbridge"];
 const STORE = ["Store"];
 
 type Rule = { roles: string[]; del?: boolean };
-/** Who may write each Phase 1 table from a phone. Owner/Manager/Supervisor can write all of them. */
+/** Who may write each Phase 1 table from a phone. Owner/Manager/Engineer can write all of them. */
 const WRITE: Record<string, Rule> = {
   dispatch_entry: { roles: [...STORE], del: true }, // the store's dispatch sheet; management may too
   receipt_entry: { roles: [...STORE, "Weighbridge"], del: true }, // rows imported into the Received tab; management may too
   person: { roles: [...GATE] },
-  person_role: { roles: [...GATE], del: true }, // a supervisor can correct a worker's role (see the delete check below)
+  person_role: { roles: [...GATE], del: true }, // an engineer can correct a worker's role (see the delete check below)
   operator_machine: { roles: [], del: true },
-  driver_vehicle: { roles: [], del: true }, // a supervisor ticks which vehicles a driver may drive
+  driver_vehicle: { roles: [], del: true }, // an engineer ticks which vehicles a driver may drive
   attendance: { roles: [...GATE], del: true }, // a guard can cancel a mistaken check-in (see the delete check below)
-  attendance_mark: { roles: [], del: true }, // Supervisor, Manager, Owner, within their days (marks.ts). Removing a mark goes back to the gate
+  attendance_mark: { roles: [], del: true }, // Engineer, Manager, Owner, within their days (marks.ts). Removing a mark goes back to the gate
   shift_in_charge: { roles: [] },
   machine_run: { roles: [...FIELD_STAFF] },
   run_helper: { roles: [...FIELD_STAFF] },
@@ -378,7 +378,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
     const isMgmt = who.roles.some((r) => MANAGEMENT.includes(r));
     if (op.op === "delete") {
       if (!old) return;
-      if (op.table === "person_role" && !isMgmt) throw new Reject("Only the supervisor can change roles");
+      if (op.table === "person_role" && !isMgmt) throw new Reject("Only the engineer can change roles");
       if (op.table === "log_reading" && !isMgmt && old.by !== who.id) throw new Reject("You can delete only your own reading");
       // A check-in that is checked out again within 3 minutes is removed, not saved. Only the person who made it, while it is
       // still open and nobody has marked them on duty. (The 3 minutes are kept on the phone, which may send this later with no signal.)
@@ -393,10 +393,10 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
     }
 
     if (op.table === "log_reading" && old && !isMgmt && old.by !== who.id) throw new Reject("You can change only your own reading");
-    // A guard registers a new worker with a role. Giving a role to someone already confirmed (or to the guard themselves) is for the supervisor.
+    // A guard registers a new worker with a role. Giving a role to someone already confirmed (or to the guard themselves) is for the engineer.
     if (op.table === "person_role" && !old && !isMgmt) {
       const target = await tx.person.findUnique({ where: { id: String(op.data.person_id) }, select: { checked: true } });
-      if (!target || target.checked) throw new Reject("Only the supervisor can give a role to someone who is already confirmed");
+      if (!target || target.checked) throw new Reject("Only the engineer can give a role to someone who is already confirmed");
     }
     // A run is changed by the operator who runs it (or a helper on it), and never moved to another operator or machine.
     if (op.table === "machine_run" && old && !isMgmt) {
@@ -407,7 +407,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
       }
       if ("started_at" in op.data && new Date(String(op.data.started_at)).getTime() !== new Date(String(old.started_at)).getTime()) throw new Reject("The start time of a run cannot be changed");
     }
-    // A driver's own sessions and fills, on vehicles the supervisor has ticked for them.
+    // A driver's own sessions and fills, on vehicles the engineer has ticked for them.
     if (!isMgmt && (op.table === "vehicle_session" || op.table === "diesel_fill")) {
       const ownerCol = op.table === "vehicle_session" ? "driver_id" : "by";
       if (old ? old[ownerCol] !== who.id : op.data[ownerCol] !== who.id) throw new Reject("This belongs to the driver themselves");
@@ -415,7 +415,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
       if (!old) {
         const vehicleId = String(op.data.vehicle_id);
         const ticked = await tx.driver_vehicle.findUnique({ where: { person_id_vehicle_id: { person_id: who.id, vehicle_id: vehicleId } } });
-        if (!ticked) throw new Reject("You are not allowed to drive this vehicle. Ask the supervisor to tick it for you.");
+        if (!ticked) throw new Reject("You are not allowed to drive this vehicle. Ask the engineer to tick it for you.");
       }
     }
     // Access the Owner gave on the Security page: correcting a person's details, or deleting them (marking them inactive).
@@ -432,14 +432,14 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
       }
     }
     if (!isMgmt && !granted && old && (op.table === "person" || op.table === "person_role")) {
-      throw new Reject("Only the supervisor can change registered details");
+      throw new Reject("Only the engineer can change registered details");
     }
-    // On duty is marked by the supervisor, not at the gate. (A guard's own gate entries leave it unchanged.)
+    // On duty is marked by the engineer, not at the gate. (A guard's own gate entries leave it unchanged.)
     if (op.table === "attendance" && !isMgmt) {
       const sameTime = (x: unknown, y: unknown) => (x == null && y == null) || (x != null && y != null && new Date(String(x)).getTime() === new Date(String(y)).getTime());
       const changesTime = "on_duty_at" in op.data && !sameTime(op.data.on_duty_at, old?.on_duty_at ?? null);
       const changesBy = "on_duty_by" in op.data && op.data.on_duty_by != null && op.data.on_duty_by !== (old?.on_duty_by ?? null);
-      if (changesTime || changesBy) throw new Reject("Only the supervisor can mark someone on duty");
+      if (changesTime || changesBy) throw new Reject("Only the engineer can mark someone on duty");
     }
     // Gate: someone still running (or helping on) a machine cannot be checked out until the run is stopped.
     if (op.table === "attendance" && !admin && old && !old.gate_out && op.data.gate_out) {
@@ -453,7 +453,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
       if (driving) throw new Reject("Still working a vehicle. Stop the work before checking out.");
     }
 
-    // Starting a machine: the operator themselves, on a machine the supervisor has ticked for them.
+    // Starting a machine: the operator themselves, on a machine the engineer has ticked for them.
     // (Every operator may run the briquette machine and both chippers.)
     if (op.table === "machine_run" && !old && !isMgmt) {
       if (!who.roles.includes("Operator")) throw new Reject("Only an operator can start a machine");
@@ -463,10 +463,10 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
       if (!m) throw new Reject("Unknown machine");
       const everyOperator = m.stage === "briquette" || m.stage === "chip";
       const ticked = await tx.operator_machine.findUnique({ where: { person_id_machine_id: { person_id: who.id, machine_id: machineId } } });
-      if (!everyOperator && !ticked) throw new Reject("You are not allowed to run this machine. Ask the supervisor to tick it for you.");
+      if (!everyOperator && !ticked) throw new Reject("You are not allowed to run this machine. Ask the engineer to tick it for you.");
     }
 
-    // Vehicles: the driver starts, stops and fuels their own vehicle, on one the supervisor has ticked for them.
+    // Vehicles: the driver starts, stops and fuels their own vehicle, on one the engineer has ticked for them.
     // The hour meter never goes down, and the hours cannot be more than the time that has passed.
     if (op.table === "vehicle_session" || op.table === "diesel_fill") {
       if (!isMgmt && !who.roles.includes("Driver")) throw new Reject("Only a driver can log vehicle work or diesel");
@@ -487,7 +487,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
       };
       if (!isMgmt && !old) {
         const ticked = await tx.driver_vehicle.findUnique({ where: { person_id_vehicle_id: { person_id: who.id, vehicle_id: vehicleId } } });
-        if (!ticked) throw new Reject("You are not set up on this vehicle. Ask the supervisor to tick it for you.");
+        if (!ticked) throw new Reject("You are not set up on this vehicle. Ask the engineer to tick it for you.");
       }
 
       if (op.table === "vehicle_session") {
@@ -529,7 +529,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
       throw new Reject("Only a fitter can change a maintenance job");
     }
     if (!isMgmt && op.table === "person" && op.data.checked === true) {
-      throw new Reject("Only the supervisor can confirm a new worker");
+      throw new Reject("Only the engineer can confirm a new worker");
     }
 
     // Adding and removing users: Owner and admins only. "Removing" marks the person inactive.

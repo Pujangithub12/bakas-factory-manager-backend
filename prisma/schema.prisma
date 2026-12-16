@@ -20,10 +20,10 @@ model person {
   address String?
   id_no String? /// Citizenship or other ID, if they have one
   active Boolean @default(true) /// Inactive people stay in old records
-  checked Boolean @default(false) /// False until the supervisor confirms a new worker's details
+  checked Boolean @default(false) /// False until the engineer confirms a new worker's details
   registered_by String? @db.Uuid /// Security guard who registered them
   registered_at DateTime? @db.Timestamptz(6)
-  checked_by String? @db.Uuid /// Supervisor who confirmed them
+  checked_by String? @db.Uuid /// Engineer who confirmed them
   checked_at DateTime? @db.Timestamptz(6)
   pin_hash String? /// Phone sign-in PIN, hashed
   email String? @unique /// For PIN reset by email (Owner and Managers). Lower case. Never sent to the apps
@@ -100,7 +100,7 @@ model pin_reset {
 /// Phase 1. The jobs a person has. One person can have several. Roles decide which screens they can open.
 model person_role {
   person_id String @db.Uuid
-  role String /// Owner (super admin), Manager (admin), Supervisor, Operator, Driver, Security, Fitter, Store, Weighbridge
+  role String /// Owner (super admin), Manager (admin), Engineer, Operator, Driver, Security, Fitter, Store, Weighbridge
   is_main Boolean @default(false) /// The main job, shown on lists
   person_id_rel person @relation("person_role_person_id", fields: [person_id], references: [id], onDelete: Restrict)
 
@@ -108,7 +108,7 @@ model person_role {
   @@index([role])
 }
 
-/// Phase 1. Which machines each operator may run. The supervisor ticks them.
+/// Phase 1. Which machines each operator may run. The engineer ticks them.
 model operator_machine {
   person_id String @db.Uuid
   machine_id String @db.Uuid
@@ -128,7 +128,7 @@ model shift {
   shift_in_charge_shift_id_back shift_in_charge[] @relation("shift_in_charge_shift_id")
 }
 
-/// Phase 1. Gate in and out by security, on duty by the supervisor. Belongs to the shift it is for, when shifts are set up.
+/// Phase 1. Gate in and out by security, on duty by the engineer. Belongs to the shift it is for, when shifts are set up.
 model attendance {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   person_id String @db.Uuid
@@ -137,7 +137,7 @@ model attendance {
   gate_in DateTime? @db.Timestamptz(6)
   gate_out DateTime? @db.Timestamptz(6) /// Empty while on site
   gate_by String? @db.Uuid /// Security guard
-  on_duty_at DateTime? @db.Timestamptz(6) /// When the supervisor marked them working
+  on_duty_at DateTime? @db.Timestamptz(6) /// When the engineer marked them working
   on_duty_by String? @db.Uuid
   person_id_rel person @relation("attendance_person_id", fields: [person_id], references: [id], onDelete: Restrict)
   shift_id_rel shift? @relation("attendance_shift_id", fields: [shift_id], references: [id], onDelete: Restrict)
@@ -148,7 +148,7 @@ model attendance {
   @@index([person_id, shift_start])
 }
 
-/// Phase 1. Attendance sheet: a mark made by a Supervisor, Manager or the Owner. It wins over the gate. Present from the gate is not stored here.
+/// Phase 1. Attendance sheet: a mark made by an Engineer, Manager or the Owner. It wins over the gate. Present from the gate is not stored here.
 model attendance_mark {
   person_id String @db.Uuid
   day DateTime @db.Date /// Production day (06:00 to 06:00 Nepal time). A person works one shift a day
@@ -184,7 +184,7 @@ model location_ping {
 model shift_in_charge {
   shift_start DateTime @id @db.Timestamptz(6)
   shift_id String? @db.Uuid /// Empty when no shifts are set up and the built-in Day and Night are used
-  person_id String @db.Uuid /// Supervisor, manager, operator, fitter or electrician
+  person_id String @db.Uuid /// Engineer, manager, operator, fitter or electrician
   set_by String @db.Uuid
   set_at DateTime @db.Timestamptz(6)
   shift_id_rel shift? @relation("shift_in_charge_shift_id", fields: [shift_id], references: [id], onDelete: Restrict)
@@ -384,7 +384,7 @@ model bag_count {
   period_to DateTime @db.Timestamptz(6)
   bags Int
   kg_per_bag Decimal @default(25) @db.Decimal(5, 1)
-  entered_by String @db.Uuid /// Operator, supervisor or store
+  entered_by String @db.Uuid /// Operator, engineer or store
   entered_at DateTime @db.Timestamptz(6)
   product_id_rel material @relation("bag_count_product_id", fields: [product_id], references: [id], onDelete: Restrict)
   entered_by_rel person @relation("bag_count_entered_by", fields: [entered_by], references: [id], onDelete: Restrict)
@@ -682,7 +682,7 @@ model store_movement {
   type String /// received, issued, tool_out
   qty Decimal @db.Decimal(10, 2)
   to_person_id String? @db.Uuid /// Who took it
-  by String @db.Uuid /// Store supervisor
+  by String @db.Uuid /// Storekeeper
   at DateTime @db.Timestamptz(6)
   due_back DateTime? @db.Timestamptz(6) /// Tools: end of shift
   returned_at DateTime? @db.Timestamptz(6)

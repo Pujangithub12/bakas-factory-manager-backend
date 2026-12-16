@@ -11,10 +11,10 @@ mobile text opt uq | 10 digits; a duplicate mobile is refused
 address text opt
 id_no text opt | Citizenship or other ID, if they have one
 active bool def:true | Inactive people stay in old records
-checked bool def:false | False until the supervisor confirms a new worker's details
+checked bool def:false | False until the engineer confirms a new worker's details
 registered_by uuid opt fk:person | Security guard who registered them
 registered_at ts opt
-checked_by uuid opt fk:person | Supervisor who confirmed them
+checked_by uuid opt fk:person | Engineer who confirmed them
 checked_at ts opt
 pin_hash text opt | Phone sign-in PIN, hashed
 email text opt uq | For PIN reset by email (Owner and Managers). Lower case. Never sent to the apps
@@ -28,9 +28,9 @@ used_at ts opt | Set when the link is used; a used link never works again
 created_at ts
 ## 1 person_role | The jobs a person has. One person can have several. Roles decide which screens they can open.
 person_id uuid pk fk:person
-role text pk | Owner (super admin), Manager (admin), Supervisor, Operator, Driver, Security, Fitter, Store, Weighbridge
+role text pk | Owner (super admin), Manager (admin), Engineer, Operator, Driver, Security, Fitter, Store, Weighbridge
 is_main bool def:false | The main job, shown on lists
-## 1 operator_machine | Which machines each operator may run. The supervisor ticks them.
+## 1 operator_machine | Which machines each operator may run. The engineer ticks them.
 person_id uuid pk fk:person
 machine_id uuid pk fk:machine
 ## 1 shift | Day 06:00-18:00 and night 18:00-06:00. The first shift starts the production day.
@@ -38,7 +38,7 @@ id uuid pk
 name text
 starts time
 ends time
-## 1 attendance | Gate in and out by security, on duty by the supervisor. Belongs to the shift it is for, when shifts are set up.
+## 1 attendance | Gate in and out by security, on duty by the engineer. Belongs to the shift it is for, when shifts are set up.
 id uuid pk
 person_id uuid fk:person
 shift_id uuid opt fk:shift | Empty when the guard checked someone in while no shift was set up
@@ -46,9 +46,9 @@ shift_start ts | Start of that shift, or the time of gate in when there was no s
 gate_in ts opt
 gate_out ts opt | Empty while on site
 gate_by uuid opt fk:person | Security guard
-on_duty_at ts opt | When the supervisor marked them working
+on_duty_at ts opt | When the engineer marked them working
 on_duty_by uuid opt fk:person
-## 1 attendance_mark | Attendance sheet: a mark made by a Supervisor, Manager or the Owner. It wins over the gate. Present from the gate is not stored here.
+## 1 attendance_mark | Attendance sheet: a mark made by an Engineer, Manager or the Owner. It wins over the gate. Present from the gate is not stored here.
 person_id uuid pk fk:person
 day date pk | Production day (06:00 to 06:00 Nepal time). A person works one shift a day
 status text | Present, Half day, Absent, Leave, Off
@@ -68,7 +68,7 @@ received_at ts | When the server got it
 ## 1 shift_in_charge | Who is in charge of each shift. At night it changes as needed.
 shift_start ts pk
 shift_id uuid opt fk:shift | Empty when no shifts are set up and the built-in Day and Night are used
-person_id uuid fk:person | Supervisor, manager, operator, fitter or electrician
+person_id uuid fk:person | Engineer, manager, operator, fitter or electrician
 set_by uuid fk:person
 set_at ts
 ## 2 visitor | Visitor gate passes, numbered VP-0101 and on.
@@ -168,7 +168,7 @@ period_from ts
 period_to ts
 bags int
 kg_per_bag num5.1 def:25
-entered_by uuid fk:person | Operator, supervisor or store
+entered_by uuid fk:person | Operator, engineer or store
 entered_at ts
 ## 1 maintenance_job | Breakdowns, problems reported, bypasses and maintenance requests. Reported -> working on it -> fixed.
 id uuid pk
@@ -327,7 +327,7 @@ item_id uuid fk:store_item
 type text | received, issued, tool_out
 qty num10.2
 to_person_id uuid opt fk:person | Who took it
-by uuid fk:person | Store supervisor
+by uuid fk:person | Storekeeper
 at ts
 due_back ts opt | Tools: end of shift
 returned_at ts opt

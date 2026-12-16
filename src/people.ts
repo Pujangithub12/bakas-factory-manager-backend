@@ -1,6 +1,6 @@
 // Who may correct or delete a person's details from the Security page. The Owner always may, and gives others access.
 // The same rules are shown on the laptop (web/src/lib/people.ts). This only adds rights: what a Manager or a
-// Supervisor could already do elsewhere stays as it was.
+// Engineer could already do elsewhere stays as it was.
 import { rank } from "./roles";
 
 /** Setting key the Owner saves: { person id: { edit: true, delete: false } }. */

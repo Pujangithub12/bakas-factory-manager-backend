@@ -27,12 +27,12 @@ export const ATT_ACCESS_KEY = "attendance_access";
 export const ATT_LEVELS = ["none", "view", "edit"] as const;
 export type AttAccess = (typeof ATT_LEVELS)[number];
 
-/** The Owner always marks. Anyone else: what the Owner set for them, otherwise Manager and Supervisor mark and the rest have no access. */
+/** The Owner always marks. Anyone else: what the Owner set for them, otherwise Manager and Engineer mark and the rest have no access. */
 export function accessFrom(list: unknown, personId: string, roles: string[]): AttAccess {
   if (roles.includes("Owner")) return "edit";
   const set = list && typeof list === "object" && !Array.isArray(list) ? (list as Record<string, unknown>)[personId] : undefined;
   if ((ATT_LEVELS as readonly unknown[]).includes(set)) return set as AttAccess;
-  return roles.includes("Manager") || roles.includes("Supervisor") ? "edit" : "none";
+  return roles.includes("Manager") || roles.includes("Engineer") ? "edit" : "none";
 }
 
 /** Checks the access list the Owner saves. Returns why it is refused, or null. */
