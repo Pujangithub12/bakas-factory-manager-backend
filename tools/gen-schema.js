@@ -447,6 +447,8 @@ wbsn text opt | Empty on a weighbridge row: the ticket's own
 vehicle_no text opt
 net_kg int opt | Net weight typed on a row added by hand; a weighbridge row uses its ticket's
 party text opt | Party ref. (customer)
+sub_party text opt | Sub party, as typed on the sheet
+location text opt | Location, as typed on the sheet
 checked_name text opt | Who checked it, as typed on the sheet
 day date opt
 entered_by uuid fk:person

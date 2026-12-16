@@ -890,6 +890,8 @@ model dispatch_entry {
   vehicle_no String?
   net_kg Int? /// Net weight typed on a row added by hand; a weighbridge row uses its ticket's
   party String? /// Party ref. (customer)
+  sub_party String? /// Sub party, as typed on the sheet
+  location String? /// Location, as typed on the sheet
   checked_name String? /// Who checked it, as typed on the sheet
   day DateTime? @db.Date
   entered_by String @db.Uuid

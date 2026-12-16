@@ -2086,6 +2086,14 @@
     "type": "text",
     "opt": true
    },
+   "sub_party": {
+    "type": "text",
+    "opt": true
+   },
+   "location": {
+    "type": "text",
+    "opt": true
+   },
    "checked_name": {
     "type": "text",
     "opt": true
