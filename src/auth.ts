@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { prisma } from "./prisma";
-import { canManage } from "./roles";
+import { canManage, withSameAs } from "./roles";
 import { publicUrl, sendMail } from "./mail";
 import { env } from "./env";
 import { Counters } from "./limits";
@@ -54,7 +54,8 @@ export async function loadAuth(personId: string): Promise<Auth | null> {
     },
   });
   if (!p || !p.active) return null;
-  const roles = p.person_role_person_id_back.map((r) => r.role);
+  // A Supervisor gets everything an Engineer gets (roles.ts SAME_AS).
+  const roles = withSameAs(p.person_role_person_id_back.map((r) => r.role));
   if (!roles.includes("Engineer") && p.shift_in_charge_person_id_back.length) roles.push("Engineer");
   return { id: p.id, name: p.full_name, roles, tv: p.token_version };
 }
@@ -143,7 +144,7 @@ authRouter.post("/auth/setup", async (req, res) => {
 });
 
 /** The roles shown on the sign-in page, in order. Helper is a worker role with no sign-in. */
-export const SIGN_IN_ROLES = ["Owner", "Manager", "Accountant", "Operator", "Driver", "Security", "Engineer", "Fitter", "Store", "Weighbridge"] as const;
+export const SIGN_IN_ROLES = ["Owner", "Manager", "Accountant", "Operator", "Driver", "Security", "Engineer", "Supervisor", "Fitter", "Store", "Weighbridge"] as const;
 
 /** The sign-in page: each role, and how many active people can sign in as it. */
 authRouter.get("/auth/roles", async (_req, res) => {
