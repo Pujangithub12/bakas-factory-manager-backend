@@ -179,6 +179,8 @@ const FIELD_STAFF = ["Operator", "Fitter"];
 const GATE = ["Security"];
 const WEIGH = ["Weighbridge"];
 const STORE = ["Store"];
+/** The accountant also does the weighbridge, store and diesel work, but never deletes (checked in applyOp). */
+const ACCOUNTS = ["Accountant"];
 
 type Rule = { roles: string[]; del?: boolean };
 /** Who may write each Phase 1 table from a phone. Owner/Manager/Engineer can write all of them. */
@@ -199,20 +201,20 @@ const WRITE: Record<string, Rule> = {
   downtime: { roles: [...FIELD_STAFF] },
   log_reading: { roles: [...FIELD_STAFF], del: true }, // an operator corrects or deletes his own reading
   greasing_check: { roles: [...FIELD_STAFF] },
-  bag_count: { roles: [...FIELD_STAFF, ...STORE, ...WEIGH] },
-  yard_batch: { roles: [...FIELD_STAFF, ...WEIGH] },
+  bag_count: { roles: [...FIELD_STAFF, ...STORE, ...WEIGH, ...ACCOUNTS] },
+  yard_batch: { roles: [...FIELD_STAFF, ...WEIGH, ...ACCOUNTS] },
   maintenance_job: { roles: [...FIELD_STAFF, ...GATE, ...WEIGH, ...STORE, "Driver"] }, // anyone can report a problem
-  weigh_ticket: { roles: [...WEIGH] },
-  supplier: { roles: [...WEIGH] },
-  buyer: { roles: [...WEIGH] },
+  weigh_ticket: { roles: [...WEIGH, ...ACCOUNTS] },
+  supplier: { roles: [...WEIGH, ...ACCOUNTS] },
+  buyer: { roles: [...WEIGH, ...ACCOUNTS] },
   // Phase 2. Anyone on a phone may ask for something; the other rules are checked in applyOp.
-  vehicle_session: { roles: ["Driver"] },
-  diesel_fill: { roles: ["Driver"] },
+  vehicle_session: { roles: ["Driver", ...ACCOUNTS] },
+  diesel_fill: { roles: ["Driver", ...ACCOUNTS] },
   hour_meter_reading: { roles: [...FIELD_STAFF] },
   pm_done: { roles: [...FIELD_STAFF] },
   visitor: { roles: [...GATE] },
-  store_item: { roles: [...STORE, "Fitter"] },
-  store_movement: { roles: [...STORE, "Fitter"] },
+  store_item: { roles: [...STORE, "Fitter", ...ACCOUNTS] },
+  store_movement: { roles: [...STORE, "Fitter", ...ACCOUNTS] },
   purchase_request: { roles: [...FIELD_STAFF, ...GATE, ...WEIGH, ...STORE, "Driver", "Accountant"] },
   purchase_request_line: { roles: [...FIELD_STAFF, ...GATE, ...WEIGH, ...STORE, "Driver", "Accountant"] },
   // Phase 3. Money tables are limited to the Owner and a Manager in applyOp.
@@ -319,6 +321,10 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
   // The attendance sheet goes by the Owner's access list instead of roles (checked below).
   if (!admin && op.table !== "attendance_mark" && !who.roles.some((r) => MANAGEMENT.includes(r) || rule!.roles.includes(r))) throw new Reject("Not allowed");
   if (op.op === "delete" && !(rule?.del || (admin && REMOVABLE.has(op.table)))) throw new Reject("Nothing is deleted; correct it instead");
+  // The accountant changes but never deletes, unless another of their roles may delete this.
+  if (op.op === "delete" && !admin && who.roles.includes("Accountant") && !who.roles.some((r) => r !== "Accountant" && (MANAGEMENT.includes(r) || rule?.roles.includes(r)))) {
+    throw new Reject("The accountant does not delete; correct it instead");
+  }
   if (OWNER_ONLY.has(op.table) && !who.roles.includes("Owner")) throw new Reject("Only the Owner sets prices and rates");
   if (op.table === "setting" && OWNER_SETTINGS.includes(String(op.data.key)) && !who.roles.includes("Owner")) throw new Reject("Only the Owner changes this");
   if (op.table === "setting" && op.data.key === ATT_ACCESS_KEY) {
@@ -376,6 +382,8 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
     const old = await d.findUnique({ where });
 
     const isMgmt = who.roles.some((r) => MANAGEMENT.includes(r));
+    // Vehicle work and diesel: management and the accountant enter them for any vehicle and driver.
+    const fleet = isMgmt || who.roles.includes("Accountant");
     if (op.op === "delete") {
       if (!old) return;
       if (op.table === "person_role" && !isMgmt) throw new Reject("Only the engineer can change roles");
@@ -408,7 +416,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
       if ("started_at" in op.data && new Date(String(op.data.started_at)).getTime() !== new Date(String(old.started_at)).getTime()) throw new Reject("The start time of a run cannot be changed");
     }
     // A driver's own sessions and fills, on vehicles the engineer has ticked for them.
-    if (!isMgmt && (op.table === "vehicle_session" || op.table === "diesel_fill")) {
+    if (!fleet && (op.table === "vehicle_session" || op.table === "diesel_fill")) {
       const ownerCol = op.table === "vehicle_session" ? "driver_id" : "by";
       if (old ? old[ownerCol] !== who.id : op.data[ownerCol] !== who.id) throw new Reject("This belongs to the driver themselves");
       if (old && ownerCol in op.data && op.data[ownerCol] !== old[ownerCol]) throw new Reject("This belongs to the driver themselves");
@@ -467,9 +475,9 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
     }
 
     // Vehicles: the driver starts, stops and fuels their own vehicle, on one the engineer has ticked for them.
-    // The hour meter never goes down, and the hours cannot be more than the time that has passed.
+    // The hour meter never goes down. Any number of hours may be entered (the meter may have run before it was logged).
     if (op.table === "vehicle_session" || op.table === "diesel_fill") {
-      if (!isMgmt && !who.roles.includes("Driver")) throw new Reject("Only a driver can log vehicle work or diesel");
+      if (!fleet && !who.roles.includes("Driver")) throw new Reject("Only a driver can log vehicle work or diesel");
       const vehicleId = String(op.data.vehicle_id ?? old?.vehicle_id);
       const num = (v: unknown) => (v == null ? null : Number(v));
       const lastMeter = async (): Promise<number | null> => {
@@ -485,7 +493,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
         if (lf && (!best || lf.at.getTime() > best.at)) best = { at: lf.at.getTime(), v: Number(lf.meter) };
         return best ? best.v : null;
       };
-      if (!isMgmt && !old) {
+      if (!fleet && !old) {
         const ticked = await tx.driver_vehicle.findUnique({ where: { person_id_vehicle_id: { person_id: who.id, vehicle_id: vehicleId } } });
         if (!ticked) throw new Reject("You are not set up on this vehicle. Ask the engineer to tick it for you.");
       }
@@ -494,7 +502,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
         if (!old) {
           const start = num(op.data.meter_start);
           if (start == null || Number.isNaN(start)) throw new Reject("Enter the hour meter reading");
-          if (!isMgmt && op.data.driver_id !== who.id) throw new Reject("Work is started by the driver themselves");
+          if (!fleet && op.data.driver_id !== who.id) throw new Reject("Work is started by the driver themselves");
           if (op.data.stopped_at == null) {
             const open = await tx.vehicle_session.findFirst({ where: { vehicle_id: vehicleId, stopped_at: null }, select: { id: true } });
             if (open) throw new Reject("This vehicle is already working");
@@ -502,14 +510,11 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
           const last = await lastMeter();
           if (last != null && start < last) throw new Reject(`The meter cannot be below the last reading (${last})`);
         } else {
-          if (!isMgmt && old.driver_id !== who.id) throw new Reject("A vehicle that is working belongs to the driver who started it");
+          if (!fleet && old.driver_id !== who.id) throw new Reject("A vehicle that is working belongs to the driver who started it");
           const end = num(op.data.meter_end);
           if (end != null) {
             const start = Number(old.meter_start);
             if (end < start) throw new Reject(`The meter cannot be below the start reading (${start})`);
-            const stopped = new Date(String(op.data.stopped_at ?? new Date().toISOString())).getTime();
-            const hours = (stopped - (old.started_at as Date).getTime()) / 3_600_000;
-            if (end - start > hours + 0.5) throw new Reject(`That is ${(end - start).toFixed(1)} hours on the meter, but work started only ${hours.toFixed(1)} hours ago. Check the reading.`);
           }
         }
       } else {
@@ -567,7 +572,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
         if (!mayApprove(list?.value, who.id, who.roles)) throw new Reject("You are not allowed to approve or reject requests");
       }
       if (s === "Ordered" && !isMgmt && !who.roles.includes("Store") && !who.roles.includes("Accountant")) throw new Reject("Only the store or the accountant orders");
-      if (s === "Received" && !isMgmt && !who.roles.includes("Store")) throw new Reject("Only the store receives");
+      if (s === "Received" && !isMgmt && !who.roles.includes("Store") && !who.roles.includes("Accountant")) throw new Reject("Only the store or the accountant receives");
     }
     // Rupee columns: the Owner only.
     if (!who.roles.includes("Owner")) {
