@@ -1,6 +1,7 @@
 // The attendance sheet: who may mark which day. The same limits are shown on the phone and laptop (markBackDays in mobile/src/rules.ts).
 
-export const MARK_STATUSES = ["Present", "Half day", "Absent", "Leave", "Off"];
+/** What can be marked. Half day is no longer offered (older marks stay as they are). */
+export const MARK_STATUSES = ["Present", "Absent", "Leave", "Work related", "Off"];
 
 const NPT_MS = (5 * 60 + 45) * 60_000;
 const HOUR = 3_600_000;

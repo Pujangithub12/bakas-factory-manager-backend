@@ -152,7 +152,7 @@ model attendance {
 model attendance_mark {
   person_id String @db.Uuid
   day DateTime @db.Date /// Production day (06:00 to 06:00 Nepal time). A person works one shift a day
-  status String /// Present, Half day, Absent, Leave, Off
+  status String /// Present, Absent, Leave, Work related, Off (older marks may be Half day)
   note String? /// Reason, required when it changes what the gate recorded
   marked_by String @db.Uuid
   marked_at DateTime @db.Timestamptz(6)
@@ -628,7 +628,7 @@ model weigh_ticket {
   moisture_1 Decimal? @db.Decimal(4, 1) /// Pins, raw material
   moisture_2 Decimal? @db.Decimal(4, 1)
   moisture_3 Decimal? @db.Decimal(4, 1)
-  batch_id String? @db.Uuid /// Yard it unloads at
+  batch_id String? @db.Uuid /// Trucks in: yard it unloads at. Sales: yard it was sold from
   challan_no String? /// Sales: from the challan book, BREL/032; restarts each fiscal year
   po_no String? /// Buyer's P.O.
   vcts_no String?

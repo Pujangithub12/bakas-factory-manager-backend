@@ -366,7 +366,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
     const err = markWindowError(who.roles, day, new Date(), await attendanceAccessOf(who));
     if (err) throw new Reject(err);
     if (op.op === "upsert") {
-      if (!MARK_STATUSES.includes(String(op.data.status))) throw new Reject("Choose Present, Half day, Absent, Leave or Off");
+      if (!MARK_STATUSES.includes(String(op.data.status))) throw new Reject("Choose Present, Absent, Leave, Work related or Off");
       const note = typeof op.data.note === "string" ? op.data.note.trim() : "";
       if (note.length > 200) throw new Reject("Keep the reason under 200 letters");
       op.data.note = note || null;

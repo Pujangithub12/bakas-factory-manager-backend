@@ -51,7 +51,7 @@ on_duty_by uuid opt fk:person
 ## 1 attendance_mark | Attendance sheet: a mark made by an Engineer, Manager or the Owner. It wins over the gate. Present from the gate is not stored here.
 person_id uuid pk fk:person
 day date pk | Production day (06:00 to 06:00 Nepal time). A person works one shift a day
-status text | Present, Half day, Absent, Leave, Off
+status text | Present, Absent, Leave, Work related, Off (older marks may be Half day)
 note text opt | Reason, required when it changes what the gate recorded
 marked_by uuid fk:person
 marked_at ts
@@ -299,7 +299,7 @@ second_at ts opt
 moisture_1 num4.1 opt | Pins, raw material
 moisture_2 num4.1 opt
 moisture_3 num4.1 opt
-batch_id uuid opt fk:yard_batch | Yard it unloads at
+batch_id uuid opt fk:yard_batch | Trucks in: yard it unloads at. Sales: yard it was sold from
 challan_no text opt | Sales: from the challan book, BREL/032; restarts each fiscal year
 po_no text opt | Buyer's P.O.
 vcts_no text opt
