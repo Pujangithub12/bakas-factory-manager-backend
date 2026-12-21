@@ -529,6 +529,13 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
       }
     }
 
+    // A weighbridge entry is corrected by whoever entered or weighed it out (or management and the accountant). Another clerk may
+    // only weigh a waiting truck out and, on a sale, choose the yard it was sold from.
+    if (op.table === "weigh_ticket" && old && !isMgmt && !who.roles.includes("Accountant") && old.entered_by !== who.id && old.out_by !== who.id) {
+      const weighOut = new Set(["id", "second_kg", "second_at", "out_by", ...(old.direction === "out" ? ["batch_id"] : [])]);
+      if (old.second_kg != null || Object.keys(op.data).some((k) => !weighOut.has(k))) throw new Reject("Only the person who entered this truck can change it");
+    }
+
     // Anyone may report a problem, but only a fitter (or management) may change an existing job.
     if (op.table === "maintenance_job" && old && !isMgmt && !who.roles.includes("Fitter")) {
       throw new Reject("Only a fitter can change a maintenance job");
