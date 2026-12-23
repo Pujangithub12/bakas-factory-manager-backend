@@ -501,7 +501,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
       if (op.table === "vehicle_session") {
         if (!old) {
           const start = num(op.data.meter_start);
-          if (start == null || Number.isNaN(start)) throw new Reject("Enter the hour meter reading");
+          if (start == null || Number.isNaN(start)) throw new Reject("Enter the meter reading");
           if (!fleet && op.data.driver_id !== who.id) throw new Reject("Work is started by the driver themselves");
           if (op.data.stopped_at == null) {
             const open = await tx.vehicle_session.findFirst({ where: { vehicle_id: vehicleId, stopped_at: null }, select: { id: true } });
@@ -521,7 +521,7 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
         const litres = num(op.data.litres ?? old?.litres);
         if (litres == null || !(litres > 0 && litres <= 500)) throw new Reject("Enter the litres filled (1 to 500)");
         const meter = num(op.data.meter ?? old?.meter);
-        if (meter == null || Number.isNaN(meter)) throw new Reject("Enter the hour meter reading");
+        if (meter == null || Number.isNaN(meter)) throw new Reject("Enter the meter reading");
         if (!old) {
           const last = await lastMeter();
           if (last != null && meter < last) throw new Reject(`The meter cannot be below the last reading (${last})`);
@@ -534,6 +534,13 @@ async function applyOp(op: z.infer<typeof Op>, who: { id: string; roles: string[
     if (op.table === "weigh_ticket" && old && !isMgmt && !who.roles.includes("Accountant") && old.entered_by !== who.id && old.out_by !== who.id) {
       const weighOut = new Set(["id", "second_kg", "second_at", "out_by", ...(old.direction === "out" ? ["batch_id"] : [])]);
       if (old.second_kg != null || Object.keys(op.data).some((k) => !weighOut.has(k))) throw new Reject("Only the person who entered this truck can change it");
+    }
+    // 3 hours after its last weighing an entry is closed; only the Owner (super admin) can change it. Weighing out a waiting truck is
+    // not a change and is always allowed.
+    if (op.table === "weigh_ticket" && old && !who.roles.includes("Owner")) {
+      const weighOut = old.second_kg == null && Object.keys(op.data).every((k) => ["id", "second_kg", "second_at", "out_by", "batch_id"].includes(k));
+      const last = Math.max(new Date(String(old.first_at)).getTime(), old.second_at ? new Date(String(old.second_at)).getTime() : 0);
+      if (!weighOut && Date.now() - last > 3 * 3_600_000) throw new Reject("Can't edit 3 hrs after data entry. Ask the Owner to change it.");
     }
 
     // Anyone may report a problem, but only a fitter (or management) may change an existing job.
