@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { Prisma } from "./generated/prisma/client";
-import { prisma } from "./prisma";
+import { dbUnavailable, prisma } from "./prisma";
 import { requireAuth, requireRole, MANAGEMENT } from "./auth";
 import { canManage, isAdmin, roleChangeError } from "./roles";
 import { ATT_ACCESS_KEY, MARK_STATUSES, accessFrom, accessListError, markDay, markWindowError } from "./marks";
@@ -661,6 +661,12 @@ function pushHandler(admin: boolean) {
         await applyOp(op, who, admin);
         results.push({ ok: true });
       } catch (e) {
+        // The database is away: stop here and say so, so the phone keeps every entry and sends them again,
+        // instead of marking them refused. (Entries are saved by id, so sending one again changes nothing.)
+        if (dbUnavailable(e)) {
+          console.error("push: database unavailable", e instanceof Error ? e.message : e);
+          return res.status(503).set("Retry-After", "5").json({ error: "The server is busy. Your entries are kept and will be sent again." });
+        }
         results.push({ ok: false, error: explain(e, op.table) });
       }
     }

@@ -3,7 +3,7 @@ import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import compression from "compression";
-import { prisma } from "./prisma";
+import { dbUnavailable, prisma } from "./prisma";
 import { authRouter } from "./auth";
 import { syncRouter } from "./sync";
 import { locationRouter } from "./locations";
@@ -64,6 +64,11 @@ app.use((_req, res) => res.status(404).json({ error: "Not found" }));
 // Nothing internal (stack, SQL, file paths) is ever sent to the caller.
 const onError: ErrorRequestHandler = (err, _req, res, next) => {
   if (res.headersSent) return next(err);
+  // The database is restarting or full for a moment: ask the app to try again, not "something went wrong".
+  if (dbUnavailable(err)) {
+    console.error("database unavailable", err instanceof Error ? err.message : err);
+    return res.status(503).set("Retry-After", "5").json({ error: "The server is busy. Try again in a moment." });
+  }
   const status = typeof err?.status === "number" && err.status >= 400 && err.status < 500 ? err.status : 500;
   if (status === 500) console.error(err);
   res.status(status).json({ error: status === 413 ? "Too much data in one request" : status === 400 ? "Bad request" : status === 500 ? "Something went wrong on the server" : "Request refused" });
@@ -75,6 +80,15 @@ const server = app.listen(env.port, env.host, () => console.log(`API listening o
 server.requestTimeout = 60_000;
 server.headersTimeout = 20_000;
 server.keepAliveTimeout = 65_000;
+
+// Render's free plan puts a server to sleep after 15 minutes with no visitors, and the next sign-in waits up to a minute
+// for it to wake. With KEEP_AWAKE=1 the server calls its own /health every 10 minutes, through its public address
+// (RENDER_EXTERNAL_URL, set by Render), so it is never idle that long. Not needed on a paid plan.
+const selfUrl = (process.env.RENDER_EXTERNAL_URL ?? "").replace(/\/+$/, "");
+if (process.env.KEEP_AWAKE === "1" && /^https:\/\//.test(selfUrl)) {
+  setInterval(() => void fetch(`${selfUrl}/health`, { signal: AbortSignal.timeout(30_000) }).catch(() => {}), 10 * 60_000).unref();
+  console.log("Keep awake: on");
+}
 
 let closing = false;
 async function shutdown(signal: string) {

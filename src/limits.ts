@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import jwt from "jsonwebtoken";
 
 /**
  * Counters kept in memory (one server process). They reset when the server restarts, which is fine for
@@ -55,11 +56,28 @@ export class Counters {
   }
 }
 
-/** At most `max` requests per minute from one address, for the whole API. */
-export function rateLimit(max: number, windowMs = 60_000) {
+/** The person a request says it is from (not checked here: requireAuth checks it). Only picks which counter to use. */
+function personOf(req: Request): string | null {
+  const m = /^Bearer (.+)$/.exec(req.headers.authorization ?? "");
+  if (!m) return null;
+  const sub = (jwt.decode(m[1]) as { sub?: unknown } | null)?.sub;
+  return typeof sub === "string" && sub.length <= 64 ? sub : null;
+}
+
+/**
+ * At most `max` requests per minute from one signed-in person (or, before sign-in, from one address), for the whole API.
+ * Counted per person because a whole factory shares one Wi-Fi address, and many phones share one mobile-network address.
+ * One address still has a far higher ceiling (`ipMax`), only to stop floods.
+ */
+export function rateLimit(max: number, windowMs = 60_000, ipMax = max * 5) {
   const c = new Counters(windowMs);
+  const byIp = new Counters(windowMs);
   return (req: Request, res: Response, next: NextFunction) => {
-    if (c.hit(req.ip ?? "?", max)) {
+    const ip = req.ip ?? "?";
+    const who = personOf(req);
+    const over = c.hit(who ? `p|${who}` : `ip|${ip}`, max);
+    const flood = byIp.hit(ip, ipMax);
+    if (over || flood) {
       res.set("Retry-After", String(Math.ceil(windowMs / 1000)));
       return res.status(429).json({ error: "Too many requests. Wait a moment." });
     }
